@@ -11,7 +11,7 @@ st.set_page_config(page_title=COMPANY_NAME, page_icon="💰", layout="wide")
 st.title(COMPANY_NAME)
 st.markdown("Personal Loan premium calculator (Reducing cover)")
 
-# GST is fixed and always applied on top of the Loader-adjusted rate.
+# GST is fixed and always applied on top of the premium.
 GST_RATE_FIXED = 18.0
 
 # ============================================
@@ -26,15 +26,13 @@ AGE_MIN, AGE_MAX = 18, 65
 
 
 # ============================================
-# LOADER + GST FORMULA:
-#   Rate After Loader   = Base Rate / (1 - Loader% / 100)
-#   Premium (Excl. GST) = Rate After Loader x (Sum Assured / 1,00,000)
+# GST FORMULA:
+#   Premium (Excl. GST) = Rate x (Sum Assured / 1,00,000)
 #   GST Amount          = Premium (Excl. GST) x (GST% / 100)
 #   Premium (Incl. GST) = Premium (Excl. GST) + GST Amount
 # ============================================
-def compute_premium_breakdown(base_rate, loader_pct, sum_assured, gst_pct=GST_RATE_FIXED):
-    after_loader = base_rate / (1 - (loader_pct / 100.0))
-    premium_excl_gst = after_loader * (sum_assured / 100000.0)
+def compute_premium_breakdown(base_rate, sum_assured, gst_pct=GST_RATE_FIXED):
+    premium_excl_gst = base_rate * (sum_assured / 100000.0)
     gst_amount = premium_excl_gst * (gst_pct / 100.0)
     premium_incl_gst = premium_excl_gst + gst_amount
     return premium_excl_gst, gst_amount, premium_incl_gst
@@ -136,23 +134,6 @@ st.caption(
     f"age {AGE_MIN} to {AGE_MAX}"
 )
 
-# ============================================
-# LOADER: applied to every rate (Manual + Bulk). GST @ 18% added on top.
-# ============================================
-st.subheader("⚙️ Loader")
-loader_col, _ = st.columns([1, 2])
-with loader_col:
-    loader_pct_input = st.number_input(
-        "Loader %",
-        min_value=0.0,
-        max_value=99.99,
-        value=None,
-        step=1.0,
-        placeholder="Optional (defaults to 0)",
-        help="18% GST is added automatically on top of the premium.",
-    )
-loader_pct = loader_pct_input if loader_pct_input is not None else 0.0
-
 st.divider()
 
 # ============================================
@@ -186,11 +167,11 @@ if st.button("Get Rate", type="primary"):
         df_rates, tenure_map = load_rate_table()
         base_rate = get_rate(df_rates, tenure_map, age, tenure)
         premium_excl_gst, gst_amount, premium_incl_gst = compute_premium_breakdown(
-            base_rate, loader_pct, sum_assured_manual
+            base_rate, sum_assured_manual
         )
         st.success(
             f"✅ {LOAN_TYPE} | {COVER_TYPE} Cover | Age {age} | Tenure {tenure} yrs | "
-            f"Sum Assured ₹{sum_assured_manual:,} | Loader {loader_pct}% | GST {GST_RATE_FIXED}%"
+            f"Sum Assured ₹{sum_assured_manual:,} | GST {GST_RATE_FIXED}%"
         )
         m1, m2, m3 = st.columns(3)
         with m1:
@@ -290,7 +271,7 @@ if uploaded_file is not None:
                     raise ValueError(f"Sum Assured must be between ₹{SA_MIN:,} and ₹{SA_MAX:,}")
 
                 r_base = get_rate(df_rates, tenure_map, r_age, r_tenure)
-                r_excl, r_gst, r_incl = compute_premium_breakdown(r_base, loader_pct, r_sa)
+                r_excl, r_gst, r_incl = compute_premium_breakdown(r_base, r_sa)
                 premiums_excl_gst.append(round(r_excl))
                 gst_amounts.append(round(r_gst, 2))
                 premiums_incl_gst.append(round(r_incl, 2))
