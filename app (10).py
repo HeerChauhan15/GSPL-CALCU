@@ -8,8 +8,30 @@ COMPANY_NAME = "GUARDIAN SECURITIES PRIVATE LIMITED"
 
 st.set_page_config(page_title=COMPANY_NAME, page_icon="💰", layout="wide")
 
-st.title(COMPANY_NAME)
-st.markdown("Personal Loan premium calculator (Reducing cover)")
+# Header banner: company name, product and limits in one block.
+HEADER_HTML = f"""
+<style>
+.gs-head {{ background:#0f2a4a; border-bottom:4px solid #c9a227; border-radius:10px;
+            padding:28px 32px 22px; margin-bottom:8px; text-align:center; }}
+.gs-name {{ color:#ffffff; font-family:Georgia,'Times New Roman',serif; font-weight:700;
+            font-size:clamp(1.35rem,3.2vw,2.2rem); line-height:1.25; letter-spacing:.03em; }}
+.gs-product {{ color:#e8d59a; font-size:1.05rem; margin-top:8px; }}
+.gs-limits {{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px 48px;
+              margin-top:20px; padding-top:16px; border-top:1px solid rgba(255,255,255,.2); }}
+.gs-limits span {{ display:block; color:#b8c7da; font-size:.85rem; }}
+.gs-limits strong {{ display:block; color:#ffffff; font-size:1.05rem; }}
+</style>
+<div class="gs-head">
+<div class="gs-name">{COMPANY_NAME}</div>
+<div class="gs-product">Personal Loan Premium Calculator, Reducing Cover</div>
+<div class="gs-limits">
+<div><span>Sum Assured</span><strong>₹25,000 to ₹30 lakh</strong></div>
+<div><span>Tenure</span><strong>2 to 5 years</strong></div>
+<div><span>Age</span><strong>18 to 65 years</strong></div>
+</div>
+</div>
+"""
+st.markdown(HEADER_HTML, unsafe_allow_html=True)
 
 # GST is fixed and always applied on top of the premium.
 GST_RATE_FIXED = 18.0
@@ -128,13 +150,6 @@ def find_sum_assured_columns(df):
             lo_col = col
     return sa_col, lo_col
 
-
-st.caption(
-    f"Sum Assured ₹{SA_MIN:,} to ₹{SA_MAX:,}, tenure {TENURE_MIN} to {TENURE_MAX} years, "
-    f"age {AGE_MIN} to {AGE_MAX}"
-)
-
-st.divider()
 
 # ============================================
 # MANUAL SECTION
