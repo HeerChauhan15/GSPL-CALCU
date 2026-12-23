@@ -46,7 +46,7 @@ GST_RATE_FIXED = 18.0
 # ============================================
 LOAN_TYPE = "Personal Loan"
 COVER_TYPE = "Reducing"
-RATE_FILE = "Single-Personal-Loan- Reducing.xlsx"
+RATE_FILE = "sample.xlsx"
 SA_MIN, SA_MAX = 25000, 3000000
 TENURE_MIN, TENURE_MAX = 2, 5
 AGE_MIN, AGE_MAX = 18, 65
