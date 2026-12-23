@@ -127,38 +127,44 @@ def load_rate_table():
             f"File not found: '{RATE_FILE}'. Please make sure this file is in the GitHub repo."
         )
 
-    raw = pd.read_excel(path, sheet_name="Sheet1", header=None)
+    sheets = pd.read_excel(path, sheet_name=None, header=None)  # reads every tab
+    tables = {}
 
-    header_row = None
-    for i, row in raw.iterrows():
-        for val in row.values:
-            if isinstance(val, str) and "AGE" in val.upper():
-                header_row = i
+    for sheet_name, raw in sheets.items():
+        for r in range(len(raw)):
+            # The header row is the one that has a cell containing "AGE"
+            hits = [c for c, v in enumerate(raw.iloc[r]) if isinstance(v, str) and "AGE" in v.upper()]
+            if not hits:
+                continue
+
+            df = raw.iloc[r + 1:, hits[0]:].copy()
+            df.columns = [str(c).strip() for c in raw.iloc[r, hits[0]:]]
+            age_col = df.columns[0]
+            df[age_col] = pd.to_numeric(df[age_col], errors="coerce")
+            df = df.dropna(subset=[age_col])
+            df[age_col] = df[age_col].astype(int)
+            df = df.set_index(age_col)
+
+            tenure_map = {}
+            for col in df.columns:
+                try:
+                    tenure_map[int(float(col))] = col
+                except ValueError:
+                    pass
+
+            if tenure_map and not df.empty:
+                tables[sheet_name] = (df, tenure_map)
                 break
-        if header_row is not None:
-            break
 
-    if header_row is None:
-        raise ValueError("Could not find AGE/TERM header row in the file.")
-
-    df = pd.read_excel(path, sheet_name="Sheet1", header=header_row)
-    df.columns = [str(c).strip() for c in df.columns]
-
-    age_col = df.columns[0]
-    df = df.dropna(subset=[age_col])
-    df[age_col] = pd.to_numeric(df[age_col], errors='coerce')
-    df = df.dropna(subset=[age_col])
-    df[age_col] = df[age_col].astype(int)
-    df = df.set_index(age_col)
-
-    tenure_map = {}
-    for col in df.columns:
-        try:
-            tenure_map[int(float(col))] = col
-        except Exception:
-            pass
-
-    return df, tenure_map
+    if "Sheet1" in tables:
+        return tables["Sheet1"]
+    if len(tables) == 1:
+        return next(iter(tables.values()))
+    if not tables:
+        raise ValueError(f"No AGE/TERM rate table found in '{path}'. Tabs: {list(sheets)}")
+    raise ValueError(
+        f"'{path}' has several rate tables {list(tables)}. Rename the correct tab to 'Sheet1'."
+    )
 
 
 def get_rate(df, tenure_map, age, tenure):
