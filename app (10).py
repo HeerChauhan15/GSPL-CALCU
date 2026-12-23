@@ -84,16 +84,12 @@ def parse_date(value, label):
         raise ValueError(f"Invalid {label} '{value}' (use DD/MM/YYYY)")
 
 
-def calc_tenure(loan_start, cover_start, loan_end):
-    """Remaining tenure from the cover start date to the loan end date, rounded
-    the same way as age. Returns (rounded tenure, years, extra months)."""
-    if loan_end <= loan_start:
+def calc_tenure(start, end):
+    """Loan tenure from start and end dates, rounded the same way as age.
+    Returns (rounded tenure, completed years, extra completed months)."""
+    if end <= start:
         raise ValueError("Loan End Date must be after Loan Start Date")
-    if cover_start < loan_start:
-        raise ValueError("Cover Start Date cannot be before Loan Start Date")
-    if cover_start >= loan_end:
-        raise ValueError("Cover Start Date must be before Loan End Date")
-    return calc_age(cover_start, loan_end)
+    return calc_age(start, end)
 
 
 # ============================================
@@ -233,15 +229,11 @@ with col2:
         "Loan End Date (DD/MM/YYYY)", value=None,
         min_value=date(1950, 1, 1), max_value=date(2100, 12, 31), format="DD/MM/YYYY",
     )
-    cover_date = st.date_input(
-        "Cover Start Date (DD/MM/YYYY)", value=None,
-        min_value=date(1950, 1, 1), max_value=date(2100, 12, 31), format="DD/MM/YYYY",
-    )
     tenure = None
-    if cover_date is not None and start_date is not None and end_date is not None:
+    if start_date is not None and end_date is not None:
         try:
-            tenure, t_years, t_months = calc_tenure(start_date, cover_date, end_date)
-            tenure_text = f"**Remaining tenure: {tenure} years** (actual {t_years} yrs {t_months} months)"
+            tenure, t_years, t_months = calc_tenure(start_date, end_date)
+            tenure_text = f"**Tenure: {tenure} years** (actual {t_years} yrs {t_months} months)"
             if TENURE_MIN <= tenure <= TENURE_MAX:
                 st.info(tenure_text)
             else:
@@ -265,7 +257,7 @@ if st.button("Get Rate", type="primary"):
         if not AGE_MIN <= age <= AGE_MAX:
             raise ValueError(f"Age must be between {AGE_MIN} and {AGE_MAX}")
         if tenure is None:
-            raise ValueError("Please enter a valid Loan Start Date, Loan End Date and Cover Start Date.")
+            raise ValueError("Please enter a valid Loan Start Date and Loan End Date.")
         if not TENURE_MIN <= tenure <= TENURE_MAX:
             raise ValueError(f"Tenure must be between {TENURE_MIN} and {TENURE_MAX} yrs")
         df_rates, tenure_map = load_rate_table()
@@ -303,23 +295,15 @@ with info_col:
             "- **DOB** (Date of Birth, DD/MM/YYYY)\n"
             "- **Sum Assured** (or **Loan Outstanding** if blank)\n"
             "- **Loan Start Date** (DD/MM/YYYY)\n"
-            "- **Loan End Date** (DD/MM/YYYY)\n"
-            "- **Cover Start Date** (optional, overrides the date entered on the page)"
+            "- **Loan End Date** (DD/MM/YYYY)"
         )
         st.markdown("**Limits**")
         st.markdown(
             f"- Sum Assured: ₹{SA_MIN:,} to ₹{SA_MAX:,}\n"
-            f"- Tenure: {TENURE_MIN} to {TENURE_MAX} yrs (cover start date to loan end date)\n"
+            f"- Tenure: {TENURE_MIN} to {TENURE_MAX} yrs (loan start date to loan end date)\n"
             f"- Age: {AGE_MIN} to {AGE_MAX} (calculated from DOB)"
         )
         st.caption("Each row uses its own Sum Assured. Rows outside the limits show an ❌ status.")
-
-bulk_cover_date = st.date_input(
-    "Cover Start Date for this sheet (DD/MM/YYYY)", value=None,
-    min_value=date(1950, 1, 1), max_value=date(2100, 12, 31), format="DD/MM/YYYY",
-    help="Used for every row, unless the sheet has its own 'Cover Start Date' column.",
-    key="bulk_cover_date",
-)
 
 uploaded_file = st.file_uploader("Upload Excel File", type=["xlsx"])
 
@@ -340,17 +324,13 @@ if uploaded_file is not None:
         end_col = find_column(df, "Loan End Date") or find_column(df, "End Date")
         sa_col, lo_col = find_sum_assured_columns(df)
 
-        cover_col = find_column(df, "Cover Start Date")
-
         if not name_col or not dob_col or not start_col or not end_col:
             raise ValueError("Excel must contain mandatory columns: Name, DOB, Loan Start Date and Loan End Date.")
         if not sa_col and not lo_col:
             raise ValueError("Excel must contain a Sum Assured column (e.g. 'Sum Assured', 'Sum Insured') or, failing that, a 'Loan Outstanding' column.")
 
         # Age is always calculated from DOB, so drop any uploaded age columns.
-        df = df.drop(columns=[c for c in df.columns if _norm_name(c) in ("age", "ageason", "tenure", "actualtenure",
-                                                               "remainingtenure",
-                                                               "actualremainingtenure", "remainingtenure(years)")])
+        df = df.drop(columns=[c for c in df.columns if _norm_name(c) in ("age", "ageason", "tenure", "actualtenure", "tenure(years)")])
         as_on = today_ist()
 
         if sa_col:
@@ -368,11 +348,10 @@ if uploaded_file is not None:
         tenures = []
         actual_tenures = []
         start_shown = []
-        cover_shown = []
         end_shown = []
         for idx, row in df.iterrows():
             r_age, r_dob = None, row[dob_col]
-            r_tenure, r_actual, r_cover = None, None, None
+            r_tenure, r_actual = None, None
             r_start, r_end = row[start_col], row[end_col]
             try:
                 # Age first, so it shows even if another field fails.
@@ -386,14 +365,7 @@ if uploaded_file is not None:
                 r_start = f"{start_value:%d/%m/%Y}"
                 end_value = parse_date(row[end_col], "Loan End Date")
                 r_end = f"{end_value:%d/%m/%Y}"
-                if cover_col and pd.notna(row[cover_col]):
-                    cover_value = parse_date(row[cover_col], "Cover Start Date")
-                elif bulk_cover_date is not None:
-                    cover_value = bulk_cover_date
-                else:
-                    raise ValueError("Enter the Cover Start Date")
-                r_cover = f"{cover_value:%d/%m/%Y}"
-                r_tenure, t_years, t_months = calc_tenure(start_value, cover_value, end_value)
+                r_tenure, t_years, t_months = calc_tenure(start_value, end_value)
                 r_actual = f"{t_years} yrs {t_months} months"
 
                 r_sa = None
@@ -429,15 +401,13 @@ if uploaded_file is not None:
             tenures.append(r_tenure)
             actual_tenures.append(r_actual)
             start_shown.append(r_start)
-            cover_shown.append(r_cover)
             end_shown.append(r_end)
 
         df[dob_col] = dob_shown
         df[start_col] = start_shown
         df[end_col] = end_shown
-        df["Cover Start Date Used"] = cover_shown
-        df["Actual Remaining Tenure"] = actual_tenures
-        df["Remaining Tenure (Years)"] = pd.array(tenures, dtype="Int64")
+        df["Actual Tenure"] = actual_tenures
+        df["Tenure (Years)"] = pd.array(tenures, dtype="Int64")
         df["Age"] = pd.array(ages, dtype="Int64")
         df["Age As On"] = f"{as_on:%d/%m/%Y}"
         df["Sum Assured Used"] = sa_used_list
@@ -449,8 +419,8 @@ if uploaded_file is not None:
         display_sa_col = sa_col if sa_col else lo_col
         core_cols = [
             name_col, dob_col, "Age", "Age As On",
-            start_col, end_col, "Cover Start Date Used", "Actual Remaining Tenure",
-            "Remaining Tenure (Years)", display_sa_col, "Sum Assured Used",
+            start_col, end_col, "Actual Tenure",
+            "Tenure (Years)", display_sa_col, "Sum Assured Used",
             "Premium (Excl. GST)", f"GST Amount ({GST_RATE_FIXED:.0f}%)", "Premium (Incl. GST)"
         ]
         extra_cols = [c for c in df.columns if c not in core_cols]
