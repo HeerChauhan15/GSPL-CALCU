@@ -4,26 +4,30 @@ import os
 import re
 from io import BytesIO
 
-COMPANY_NAME = "GUARDIAN SECURITIES PRIVATE LIMITED"
+COMPANY_NAME = "GUARDIAN SECURITIES PRIVATE LIMITED CALCULATOR"
 
 st.set_page_config(page_title=COMPANY_NAME, page_icon="💰", layout="wide")
 
 # Header banner: company name, product and limits in one block.
 HEADER_HTML = f"""
 <style>
-.gs-head {{ background:#0f2a4a; border-bottom:4px solid #c9a227; border-radius:10px;
-            padding:28px 32px 22px; margin-bottom:8px; text-align:center; }}
-.gs-name {{ color:#ffffff; font-family:Georgia,'Times New Roman',serif; font-weight:700;
-            font-size:clamp(1.35rem,3.2vw,2.2rem); line-height:1.25; letter-spacing:.03em; }}
-.gs-product {{ color:#e8d59a; font-size:1.05rem; margin-top:8px; }}
-.gs-limits {{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px 48px;
-              margin-top:20px; padding-top:16px; border-top:1px solid rgba(255,255,255,.2); }}
-.gs-limits span {{ display:block; color:#b8c7da; font-size:.85rem; }}
-.gs-limits strong {{ display:block; color:#ffffff; font-size:1.05rem; }}
+.gs-head {{ text-align:center; padding:4px 0 18px; margin-bottom:12px;
+            border-bottom:3px solid #c9a227; }}
+.gs-name {{ color:inherit; font-family:Georgia,'Times New Roman',serif; font-weight:700;
+            font-size:clamp(1.35rem,3vw,2.1rem); line-height:1.25; letter-spacing:.02em; }}
+.gs-product {{ font-size:1.05rem; opacity:.75; margin-top:6px; }}
+.gs-limits {{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px 48px; margin-top:16px; }}
+.gs-limits span {{ display:block; font-size:.85rem; opacity:.65; }}
+.gs-limits strong {{ display:block; font-size:1.05rem; }}
+/* Navy buttons in place of Streamlit's default red */
+button[kind="primary"], [data-testid="stBaseButton-primary"] {{
+    background:#0f2a4a !important; border-color:#0f2a4a !important; color:#ffffff !important; }}
+button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover {{
+    background:#1b426f !important; border-color:#c9a227 !important; }}
 </style>
 <div class="gs-head">
 <div class="gs-name">{COMPANY_NAME}</div>
-<div class="gs-product">Personal Loan Premium Calculator, Reducing Cover</div>
+<div class="gs-product">Personal Loan, Reducing Cover</div>
 <div class="gs-limits">
 <div><span>Sum Assured</span><strong>₹25,000 to ₹30 lakh</strong></div>
 <div><span>Tenure</span><strong>2 to 5 years</strong></div>
