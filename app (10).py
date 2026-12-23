@@ -4,7 +4,7 @@ import os
 import re
 from io import BytesIO
 
-COMPANY_NAME = "GUARDIAN SECURITIES PRIVATE LIMITED CALCULATOR"
+COMPANY_NAME = "GUARDIAN SECURITIES PVT LTD CALCULATOR"
 
 st.set_page_config(page_title=COMPANY_NAME, page_icon="💰", layout="wide")
 
